@@ -199,22 +199,32 @@ status_t VolumeBase::doCreate() {
     return OK;
 }
 
-status_t VolumeBase::destroy() {
+status_t VolumeBase::destroy(bool forPartition) {
     CHECK(mCreated);
 
-    if (mState == State::kMounted) {
-        unmount();
-        setState(State::kBadRemoval);
-    } else {
-        setState(State::kRemoved);
+    const bool wasMounted = mState == State::kMounted;
+    if (wasMounted) {
+        status_t res = unmount();
+        if (forPartition && res != OK) {
+            setState(State::kMounted);
+            return res;
+        }
     }
 
+    // Keep a volume whose teardown failed available for a later retry.
+    status_t res = OK;
+    if (forPartition) {
+        res = doDestroy();
+        if (res != OK) return res;
+    }
+
+    setState(wasMounted ? State::kBadRemoval : State::kRemoved);
     auto listener = getListener();
     if (listener) {
         listener->onVolumeDestroyed(getId());
     }
 
-    status_t res = doDestroy();
+    if (!forPartition) res = doDestroy();
     mCreated = false;
     return res;
 }

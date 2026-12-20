@@ -127,7 +127,7 @@ status_t PrivateVolume::doDestroy() {
     bool ret;
     int tries = 10;
     while (tries-- > 0) {
-        ret = dm.DeleteDevice(getId());
+        ret = dm.DeleteDeviceIfExists(getId());
         if (ret || errno != EBUSY) {
             break;
         }
@@ -137,7 +137,8 @@ status_t PrivateVolume::doDestroy() {
     if (!ret) {
         return -EIO;
     }
-    return DestroyDeviceNode(mRawDevPath);
+    status_t res = DestroyDeviceNode(mRawDevPath);
+    return res == -ENOENT ? OK : res;
 }
 
 status_t PrivateVolume::doMount() {

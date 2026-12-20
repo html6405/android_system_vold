@@ -130,6 +130,7 @@ class Disk {
     void createStubVolume();
 
     void destroyAllVolumes();
+    status_t prepareForPartition();
 
     int getMaxMinors();
 

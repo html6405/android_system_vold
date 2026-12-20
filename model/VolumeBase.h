@@ -114,7 +114,7 @@ class VolumeBase {
     bool isVisible() const { return isVisibleForRead() || isVisibleForWrite(); }
 
     status_t create();
-    status_t destroy();
+    status_t destroy(bool forPartition = false);
     status_t mount();
     status_t unmount();
     status_t format(const std::string& fsType);

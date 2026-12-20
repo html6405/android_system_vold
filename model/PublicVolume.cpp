@@ -106,7 +106,8 @@ status_t PublicVolume::doCreate() {
 }
 
 status_t PublicVolume::doDestroy() {
-    return DestroyDeviceNode(mDevPath);
+    status_t res = DestroyDeviceNode(mDevPath);
+    return res == -ENOENT ? OK : res;
 }
 
 status_t PublicVolume::doMount() {

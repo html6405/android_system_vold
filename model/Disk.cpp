@@ -239,6 +239,29 @@ void Disk::destroyAllVolumes() {
     mVolumes.clear();
 }
 
+status_t Disk::prepareForPartition() {
+    while (!mVolumes.empty()) {
+        const auto& volume = mVolumes.front();
+        status_t res = volume->destroy(true);
+        if (res != OK) {
+            LOG(ERROR) << "Cannot partition " << getId() << ": teardown of "
+                       << volume->getId() << " failed (" << res << ")";
+            return res;
+        }
+        mVolumes.erase(mVolumes.begin());
+    }
+
+    // A mapper or mount can retain a partition even after its volume is gone.
+    int fd = TEMP_FAILURE_RETRY(open(mDevPath.c_str(), O_RDONLY | O_EXCL | O_CLOEXEC));
+    if (fd < 0) {
+        const int error = errno;
+        PLOG(ERROR) << "Cannot claim " << mDevPath << " before partitioning";
+        return -error;
+    }
+    close(fd);
+    return OK;
+}
+
 status_t Disk::readMetadata() {
 
     if (mSkipChange) {
@@ -475,9 +498,8 @@ status_t Disk::unmountAll() {
 }
 
 status_t Disk::partitionPublic() {
-    int res;
-
-    destroyAllVolumes();
+    int res = prepareForPartition();
+    if (res != OK) return res;
     mJustPartitioned = true;
 
     // Determine if we're coming from MBR
@@ -548,9 +570,8 @@ status_t Disk::partitionPrivate() {
 }
 
 status_t Disk::partitionMixed(int8_t ratio) {
-    int res;
-
-    destroyAllVolumes();
+    int res = prepareForPartition();
+    if (res != OK) return res;
     mJustPartitioned = true;
 
     // First nuke any existing partition table
